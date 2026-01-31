@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar | STECU 21</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f5fa; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; padding: 25px; border-radius: 20px; width: 100%; max-width: 350px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; background: #0056b3; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2 style="color:#0056b3">BUAT AKUN</h2>
+        <input type="text" id="nama" placeholder="Nama Lengkap">
+        <input type="tel" id="hp" placeholder="Nomor Telepon (08...)">
+        <input type="password" id="pw" placeholder="Password">
+        <input type="password" id="cpw" placeholder="Konfirmasi Password">
+        <input type="text" id="ref" placeholder="Kode Referal">
+        <button onclick="daftar()">DAFTAR SEKARANG</button>
+    </div>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script>
+        firebase.initializeApp({ databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" });
+        function daftar() {
+            const n = document.getElementById('nama').value, h = document.getElementById('hp').value, p = document.getElementById('pw').value, cp = document.getElementById('cpw').value;
+            if(p !== cp) return alert("Password tidak sama!");
+            firebase.database().ref('users/'+h).set({ nama:n, password:p, saldo:0 }).then(() => {
+                alert("Berhasil!"); window.location.href='login.html';
+            });
+        }
+    </script>
+</body>
+</html>

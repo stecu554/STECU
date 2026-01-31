@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>STECU 21 | HOME</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --blue: #0056b3; --light: #f4f7f6; --white: #ffffff; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--light); margin: 0; padding-bottom: 80px; }
+        
+        /* Header & Saldo */
+        .header { background: var(--blue); color: white; padding: 25px 20px; border-bottom-left-radius: 25px; border-bottom-right-radius: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .user-info { display: flex; justify-content: space-between; align-items: center; }
+        .balance-box { background: rgba(255,255,255,0.15); padding: 10px 15px; border-radius: 12px; margin-top: 15px; }
+        .balance-amount { font-size: 20px; font-weight: bold; }
+
+        .container { padding: 15px; }
+        .section-title { font-size: 14px; font-weight: bold; color: #555; margin: 10px 5px; }
+
+        /* Match Card */
+        .match-card { background: var(--white); border-radius: 18px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .match-teams { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 15px; }
+        .vs { color: var(--blue); font-size: 12px; background: #e3f2fd; padding: 4px 8px; border-radius: 5px; }
+
+        .odds-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-bet { 
+            background: #f8f9fa; border: 1px solid #eee; padding: 12px; border-radius: 10px; 
+            cursor: pointer; text-align: center; transition: 0.2s;
+        }
+        .btn-bet:active { background: var(--blue); color: white; }
+        .odds-val { display: block; color: var(--blue); font-weight: bold; font-size: 16px; }
+
+        /* Modal Bet */
+        .modal { display: none; position: fixed; bottom: 0; width: 100%; background: white; border-top-left-radius: 25px; border-top-right-radius: 25px; padding: 20px; box-sizing: border-box; box-shadow: 0 -5px 20px rgba(0,0,0,0.2); z-index: 1000; }
+        input[type="number"] { width: 100%; padding: 15px; border-radius: 10px; border: 1px solid #ddd; margin: 10px 0; font-size: 18px; font-weight: bold; }
+        .confirm-btn { background: var(--blue); color: white; border: none; width: 100%; padding: 15px; border-radius: 10px; font-weight: bold; }
+
+        /* Navbar */
+        .navbar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; border-top: 1px solid #eee; padding: 18px 0; }
+        .nav-link { flex: 1; text-align: center; text-decoration: none; color: #bbb; font-size: 11px; font-weight: bold; }
+        .active { color: var(--blue); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="user-info">
+        <div><small>Selamat Datang,</small><br><b id="display-hp">-</b></div>
+        <div style="font-size: 20px;">🚀</div>
+    </div>
+    <div class="balance-box">
+        <small>Total Saldo Anda:</small>
+        <div class="balance-amount">IDR <span id="display-saldo">0</span></div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="section-title">⚽ PERTANDINGAN HARI INI</div>
+    <div id="match-list">
+        </div>
+</div>
+
+<div id="bet-modal" class="modal">
+    <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+        <b id="modal-team-name">Pilih Tim</b>
+        <span onclick="closeBet()" style="color:red; font-weight:bold;">Tutup</span>
+    </div>
+    <small>Masukkan Nominal Taruhan:</small>
+    <input type="number" id="input-bet" placeholder="Min. 5000">
+    <button class="confirm-btn" onclick="eksekusiTaruhan()">PASANG SEKARANG</button>
+</div>
+
+<nav class="navbar">
+    <a href="index.html" class="nav-link active">HOME</a>
+    <a href="depo.html" class="nav-link">DEPO</a>
+    <a href="wd.html" class="nav-link">WD</a>
+    <a href="profile.html" class="nav-link">PROFIL</a>
+</nav>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const userHP = localStorage.getItem('currentUser') || "Guest";
+    document.getElementById('display-hp').innerText = userHP;
+
+    let selectedMatch = null;
+    let selectedOption = "";
+    let selectedOdds = 0;
+
+    // 1. Ambil Data User & Saldo Realtime
+    db.ref('users/' + userHP).on('value', s => {
+        const data = s.val();
+        document.getElementById('display-saldo').innerText = (data?.saldo || 0).toLocaleString();
+    });
+
+    // 2. Ambil Pertandingan dari Admin
+    db.ref('matches').on('value', s => {
+        const list = document.getElementById('match-list');
+        list.innerHTML = "";
+        s.forEach(child => {
+            const m = child.val();
+            if (m.isLocked) return; // Jika dikunci admin, jangan tampilkan
+            list.innerHTML += `
+                <div class="match-card">
+                    <div class="match-teams">
+                        <span>${m.teamA}</span> <span class="vs">VS</span> <span>${m.teamB}</span>
+                    </div>
+                    <div class="odds-row">
+                        <div class="btn-bet" onclick="openBet('${child.key}', '${m.teamA}', ${m.oddsA})">
+                            <small>Home</small>
+                            <span class="odds-val">${m.oddsA}</span>
+                        </div>
+                        <div class="btn-bet" onclick="openBet('${child.key}', '${m.teamB}', ${m.oddsB})">
+                            <small>Away</small>
+                            <span class="odds-val">${m.oddsB}</span>
+                        </div>
+                    </div>
+                </div>`;
+        });
+    });
+
+    // 3. Logika Modal
+    function openBet(id, team, odds) {
+        selectedMatch = id; selectedOption = team; selectedOdds = odds;
+        document.getElementById('modal-team-name').innerText = "Pasang: " + team;
+        document.getElementById('bet-modal').style.display = "block";
+    }
+
+    function closeBet() { document.getElementById('bet-modal').style.display = "none"; }
+
+    // 4. LOGIKA POTONG SALDO & PASANG
+    function eksekusiTaruhan() {
+        const betAmount = parseInt(document.getElementById('input-bet').value);
+        if (!betAmount || betAmount < 5000) return alert("Minimal bet IDR 5.000");
+
+        const userRef = db.ref('users/' + userHP);
+
+        // Transaksi Firebase (Sangat Penting untuk Akurasi Saldo)
+        userRef.transaction((currentData) => {
+            if (currentData) {
+                if ((currentData.saldo || 0) >= betAmount) {
+                    currentData.saldo -= betAmount; // POTONG SALDO DISINI
+                    return currentData;
+                }
+            }
+            return; // Gagalkan jika saldo kurang
+        }, (error, committed, snapshot) => {
+            if (committed) {
+                // Jika Berhasil Potong Saldo, Simpan ke History
+                db.ref('history/' + userHP).push({
+                    game: selectedOption + " (Match ID: " + selectedMatch + ")",
+                    pasang: selectedOption,
+                    bet: betAmount,
+                    odds: selectedOdds,
+                    status: "PENDING",
+                    time: Date.now()
+                });
+                alert("Berhasil! Saldo telah dipotong.");
+                closeBet();
+            } else {
+                alert("Gagal! Saldo Anda tidak cukup.");
+            }
+        });
+    }
+</script>
+</body>
+</html>

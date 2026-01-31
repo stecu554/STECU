@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin CS Mobile</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; background: #f4f7f6; }
+        .list-header { background: #0056b3; color: white; padding: 20px; font-weight: bold; position: sticky; top: 0; }
+        .user-card { background: white; margin: 10px; padding: 15px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .user-card.unread { border-left: 5px solid #28a745; }
+        .btn-open { background: #0056b3; color: white; border: none; padding: 8px 15px; border-radius: 5px; }
+
+        /* Full Screen Chat Overlay */
+        #chat-overlay { position: fixed; top: 0; left: 100%; width: 100%; height: 100%; background: #e5ddd5; transition: 0.3s; display: flex; flex-direction: column; }
+        #chat-overlay.active { left: 0; }
+        .chat-header { background: #0056b3; color: white; padding: 15px; display: flex; align-items: center; gap: 10px; }
+        #display-admin { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .msg { padding: 10px; border-radius: 10px; max-width: 80%; font-size: 14px; }
+        .msg.admin { align-self: flex-end; background: #dcf8c6; }
+        .msg.user { align-self: flex-start; background: white; }
+        .reply-box { background: white; padding: 10px; display: flex; gap: 10px; }
+        input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 20px; outline: none; }
+    </style>
+</head>
+<body>
+
+<div class="list-header">💬 DAFTAR CHAT MASUK</div>
+<div id="user-list"></div>
+
+<div id="chat-overlay">
+    <div class="chat-header">
+        <button onclick="closeChat()" style="background:none; border:none; color:white; font-size:20px;">←</button>
+        <span id="target-name">Member</span>
+    </div>
+    <div id="display-admin"></div>
+    <div class="reply-box">
+        <input type="text" id="reply-text" placeholder="Balas...">
+        <button onclick="sendReply()" style="background:#0056b3; color:white; border:none; padding:10px 20px; border-radius:20px;">KIRIM</button>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<script>
+    firebase.initializeApp({ databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" });
+    const db = firebase.database();
+    let currentHP = "";
+
+    // List Member yang Chat
+    db.ref('livechats').on('value', s => {
+        const list = document.getElementById('user-list');
+        list.innerHTML = "";
+        s.forEach(child => {
+            const hp = child.key;
+            const msgs = Object.values(child.val());
+            const last = msgs[msgs.length-1];
+            list.innerHTML += `
+                <div class="user-card ${last.role === 'user' ? 'unread' : ''}">
+                    <div><b>${hp}</b><br><small>${last.text.substring(0,25)}</small></div>
+                    <button class="btn-open" onclick="openChat('${hp}')">BALAS</button>
+                </div>`;
+        });
+    });
+
+    function openChat(hp) {
+        currentHP = hp;
+        document.getElementById('target-name').innerText = hp;
+        document.getElementById('chat-overlay').classList.add('active');
+        db.ref('livechats/' + hp).on('value', s => {
+            const disp = document.getElementById('display-admin');
+            disp.innerHTML = "";
+            s.forEach(c => {
+                const d = c.val();
+                const div = document.createElement('div');
+                div.className = 'msg ' + d.role;
+                div.innerText = d.text;
+                disp.appendChild(div);
+            });
+            disp.scrollTop = disp.scrollHeight;
+        });
+    }
+
+    function closeChat() { document.getElementById('chat-overlay').classList.remove('active'); }
+
+    function sendReply() {
+        const txt = document.getElementById('reply-text').value;
+        if(!txt) return;
+        db.ref('livechats/' + currentHP).push({ role: 'admin', text: txt, time: Date.now() });
+        document.getElementById('reply-text').value = "";
+    }
+</script>
+</body>
+</html>

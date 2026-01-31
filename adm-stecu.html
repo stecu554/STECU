@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MASTER CONTROL | STECU 21</title>
+    <style>
+        :root { --primary: #1a237e; --danger: #dc3545; --success: #28a745; --warning: #f39c12; --light: #f4f7f6; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--light); margin: 0; padding: 15px; color: #333; }
+        .header { background: var(--primary); color: white; padding: 20px; border-radius: 15px; text-align: center; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .card { background: white; border-radius: 15px; padding: 15px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; }
+        h3 { margin: 0 0 15px; font-size: 16px; border-bottom: 2px solid var(--light); padding-bottom: 10px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        
+        .grid { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media(min-width: 992px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+        input, button, select { width: 100%; padding: 12px; margin: 5px 0; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-size: 14px; }
+        button { font-weight: bold; cursor: pointer; border: none; transition: 0.2s; color: white; }
+        
+        .btn-blue { background: #0056b3; }
+        .btn-red { background: var(--danger); }
+        .btn-green { background: var(--success); }
+        .btn-orange { background: var(--warning); }
+        .btn-lock { background: #607d8b; }
+        button:active { transform: scale(0.98); opacity: 0.9; }
+
+        .scroll-area { max-height: 350px; overflow-y: auto; background: #fafafa; border: 1px solid #eee; border-radius: 8px; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; position: sticky; top: 0; z-index: 10; color: #666; }
+        
+        .status-badge { padding: 3px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; text-transform: uppercase; }
+        .locked { background: #ffebee; color: #c62828; }
+        .open { background: #e8f5e9; color: #2e7d32; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0;">🚀 CENTRAL CONTROL v6</h2>
+    <p style="margin:5px 0 0; opacity: 0.8; font-size: 12px;">Manage Matches, Odds, Members, & Payouts</p>
+</div>
+
+<div class="grid">
+    <div class="card">
+        <h3>⚽ BUAT MATCH (ODDS TERPISAH)</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <input type="text" id="m-team-a" placeholder="Tim Home (Persib)">
+            <input type="text" id="m-team-b" placeholder="Tim Away (Persija)">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <input type="number" id="m-odds-a" placeholder="Odds Home (ex: 1.7)" step="0.01">
+            <input type="number" id="m-odds-b" placeholder="Odds Away (ex: 2.5)" step="0.01">
+        </div>
+        <button class="btn-orange" onclick="buatMatch()">BUAT MATCH & AKTIFKAN</button>
+        
+        <div class="scroll-area">
+            <table id="table-matches">
+                <thead>
+                    <tr>
+                        <th>Pertandingan</th>
+                        <th>Odds (H/A)</th>
+                        <th>Status</th>
+                        <th style="text-align:center;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>👤 KELOLA & HAPUS AKUN</h3>
+        <div style="display: flex; gap: 10px;">
+            <input type="tel" id="inp-hp" placeholder="HP Member" readonly style="background:#f0f0f0; flex: 2;">
+            <input type="number" id="inp-saldo" placeholder="Set Saldo" style="flex: 1;">
+        </div>
+        <button class="btn-blue" onclick="updateSaldo()">SET SALDO MEMBER</button>
+        
+        <div class="scroll-area">
+            <table id="table-users">
+                <thead>
+                    <tr>
+                        <th>HP Member</th>
+                        <th>Saldo</th>
+                        <th style="text-align:center;">Opsi</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>📋 RIWAYAT TARUHAN & PAYOUT CONTROL</h3>
+    <div class="scroll-area" style="max-height: 500px;">
+        <table id="table-history">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Match</th>
+                    <th>Pilihan</th>
+                    <th>Bet</th>
+                    <th>Potensi Win</th>
+                    <th>Status</th>
+                    <th style="text-align:center;">Konfirmasi Hasil</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<script>
+    // Konfigurasi Database - Pastikan URL benar
+    const firebaseConfig = { databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" };
+    if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+    const db = firebase.database();
+
+    // --- FUNGSI MATCH ---
+    function buatMatch() {
+        const a = document.getElementById('m-team-a').value;
+        const b = document.getElementById('m-team-b').value;
+        const oa = document.getElementById('m-odds-a').value;
+        const ob = document.getElementById('m-odds-b').value;
+        if(!a || !b || !oa || !ob) return alert("Mohon lengkapi semua data!");
+        
+        db.ref('matches').push({ 
+            teamA: a, teamB: b, oddsA: parseFloat(oa), oddsB: parseFloat(ob), isLocked: false 
+        });
+        alert("Match Berhasil Ditambahkan!");
+        document.querySelectorAll('input').forEach(i => i.value = "");
+    }
+
+    db.ref('matches').on('value', s => {
+        const tbody = document.querySelector('#table-matches tbody');
+        tbody.innerHTML = "";
+        s.forEach(c => {
+            const d = c.val();
+            const lockTxt = d.isLocked ? 'BUKA' : 'KUNCI';
+            const lockClr = d.isLocked ? 'btn-green' : 'btn-lock';
+            tbody.innerHTML += `<tr>
+                <td><b>${d.teamA} vs ${d.teamB}</b></td>
+                <td>H:${d.oddsA} | A:${d.oddsB}</td>
+                <td><span class="status-badge ${d.isLocked?'locked':'open'}">${d.isLocked?'Locked':'Open'}</span></td>
+                <td style="text-align:center;">
+                    <button class="${lockClr}" style="width:auto; padding:5px 8px; font-size:10px;" onclick="toggleLock('${c.key}', ${d.isLocked})">${lockTxt}</button>
+                    <button class="btn-red" style="width:auto; padding:5px 8px; font-size:10px;" onclick="hapusMatch('${c.key}')">HAPUS</button>
+                </td>
+            </tr>`;
+        });
+    });
+
+    function toggleLock(id, status) { db.ref('matches/'+id).update({ isLocked: !status }); }
+    function hapusMatch(id) { if(confirm("Hapus pasaran ini?")) db.ref('matches/'+id).remove(); }
+
+    // --- FUNGSI MEMBER ---
+    db.ref('users').on('value', s => {
+        const tbody = document.querySelector('#table-users tbody');
+        tbody.innerHTML = "";
+        s.forEach(c => {
+            const d = c.val();
+            tbody.innerHTML += `<tr>
+                <td><b>${c.key}</b></td>
+                <td>IDR ${(d.saldo||0).toLocaleString()}</td>
+                <td style="text-align:center;">
+                    <button class="btn-blue" style="width:auto; padding:5px 8px; font-size:10px;" onclick="pilihUser('${c.key}', ${d.saldo})">PILIH</button>
+                    <button class="btn-red" style="width:auto; padding:5px 8px; font-size:10px;" onclick="hapusAkun('${c.key}')">HAPUS</button>
+                </td>
+            </tr>`;
+        });
+    });
+
+    function pilihUser(hp, sld) { document.getElementById('inp-hp').value = hp; document.getElementById('inp-saldo').value = sld; }
+    function updateSaldo() {
+        const hp = document.getElementById('inp-hp').value;
+        const sld = parseInt(document.getElementById('inp-saldo').value);
+        if(!hp) return alert("Pilih member!");
+        db.ref('users/'+hp+'/saldo').set(sld).then(() => alert("Saldo Updated!"));
+    }
+    function hapusAkun(hp) { if(confirm("Hapus akun "+hp+" secara permanen?")) db.ref('users/'+hp).remove(); }
+
+    // --- FUNGSI HISTORY & AUTO PAYOUT ---
+    db.ref('history').on('value', s => {
+        const tbody = document.querySelector('#table-history tbody');
+        tbody.innerHTML = "";
+        s.forEach(userNode => {
+            const hp = userNode.key;
+            const bets = userNode.val();
+            Object.keys(bets).forEach(betId => {
+                const b = bets[betId];
+                const potensi = b.bet * (b.odds || 0);
+                tbody.innerHTML += `<tr>
+                    <td>${hp}</td>
+                    <td><b>${b.game}</b></td>
+                    <td><span style="color:#0056b3;font-weight:bold">${b.pasang}</span><br><small>Odds: ${b.odds}</small></td>
+                    <td>IDR ${parseInt(b.bet).toLocaleString()}</td>
+                    <td style="color:green; font-weight:bold;">IDR ${potensi.toLocaleString()}</td>
+                    <td><span class="status-badge ${b.status.toLowerCase()}">${b.status}</span></td>
+                    <td style="text-align:center;">
+                        <button class="btn-green" style="width:auto; padding:5px 10px; font-size:10px;" onclick="prosesHasil('${hp}','${betId}','WIN', ${potensi})">WIN</button>
+                        <button class="btn-red" style="width:auto; padding:5px 10px; font-size:10px;" onclick="prosesHasil('${hp}','${betId}','LOSE', 0)">LOSE</button>
+                    </td>
+                </tr>`;
+            });
+        });
+    });
+
+    function prosesHasil(hp, id, hasil, winAmount) {
+        if(!confirm("Proses " + hp + " sebagai " + hasil + "?")) return;
+        db.ref(`history/${hp}/${id}`).update({ status: hasil });
+        if(hasil === 'WIN') {
+            db.ref(`users/${hp}/saldo`).transaction(curr => (curr || 0) + winAmount);
+            alert("WIN! Saldo member bertambah.");
+        } else {
+            alert("LOSE! Status diperbarui.");
+        }
+    }
+</script>
+</body>
+</html>

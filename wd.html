@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Withdraw | STECU 21</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f5fa; padding: 20px; margin: 0; display: flex; justify-content: center; }
+        .card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; text-align: center; border-top: 6px solid #0056b3; }
+        h2 { color: #0056b3; margin-top: 0; font-weight: 800; }
+        
+        .info-saldo { background: #eef4ff; color: #0056b3; padding: 10px; border-radius: 10px; font-weight: bold; margin-bottom: 20px; font-size: 14px; border: 1px dashed #0056b3; }
+        label { display: block; text-align: left; font-size: 12px; font-weight: bold; color: #0056b3; margin: 10px 0 5px 5px; }
+        select, input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 14px; outline: none; transition: 0.3s; }
+        select:focus, input:focus { border-color: #0056b3; box-shadow: 0 0 5px rgba(0,86,179,0.2); }
+        
+        .btn-wd { width: 100%; padding: 15px; background: #0056b3; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; margin-top: 10px; }
+        .btn-wd:hover { background: #004494; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,86,179,0.3); }
+        .back-link { display: block; margin-top: 15px; color: #0056b3; text-decoration: none; font-size: 13px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>WITHDRAW</h2>
+    <div class="info-saldo" id="u-saldo">Memuat Saldo...</div>
+
+    <label>METODE PENARIKAN</label>
+    <select id="metode" onchange="updateDaftar()">
+        <option value="" disabled selected>Pilih Metode...</option>
+        <option value="BANK">TRANSFER BANK</option>
+        <option value="E-WALLET">E-WALLET (DANA/OVO/DLL)</option>
+    </select>
+
+    <label id="label-daftar">PILIH BANK/DOMPET</label>
+    <select id="daftar-tujuan">
+        <option value="">Pilih metode dahulu...</option>
+    </select>
+
+    <label>NOMOR REKENING / HP</label>
+    <input type="tel" id="norek" placeholder="Contoh: 123456789 / 0812...">
+
+    <label>ATAS NAMA</label>
+    <input type="text" id="an" placeholder="Sesuai Buku Tabungan">
+
+    <label>NOMINAL TARIK (MIN 50.000)</label>
+    <input type="number" id="amt" placeholder="Contoh: 50000">
+
+    <button class="btn-wd" onclick="kirimWD()">KONFIRMASI PENARIKAN</button>
+    <a href="menu.html" class="back-link">← Kembali ke Menu Utama</a>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<script>
+    firebase.initializeApp({ databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" });
+    const db = firebase.database();
+    const userHP = localStorage.getItem('currentUser');
+    const userNama = localStorage.getItem('userName');
+    let saldoAktif = 0;
+
+    if(!userHP) window.location.href='login.html';
+
+    // Ambil Saldo Real-time
+    db.ref('users/' + userHP + '/saldo').on('value', s => {
+        saldoAktif = s.val() || 0;
+        document.getElementById('u-saldo').innerText = "Saldo Anda: IDR " + saldoAktif.toLocaleString();
+    });
+
+    const bankList = ["BCA", "BNI", "BRI", "MANDIRI", "DANAMON", "CIMB NIAGA", "PERMATA"];
+    const walletList = ["DANA", "OVO", "GOPAY", "LINKAJA", "SHOPEEPAY"];
+
+    function updateDaftar() {
+        const metode = document.getElementById('metode').value;
+        const daftarTujuan = document.getElementById('daftar-tujuan');
+        const labelDaftar = document.getElementById('label-daftar');
+        daftarTujuan.innerHTML = "";
+
+        if (metode === "BANK") {
+            labelDaftar.innerText = "PILIH DAFTAR BANK";
+            bankList.forEach(item => {
+                let opt = document.createElement('option');
+                opt.value = item; opt.innerHTML = item;
+                daftarTujuan.appendChild(opt);
+            });
+        } else {
+            labelDaftar.innerText = "PILIH E-WALLET";
+            walletList.forEach(item => {
+                let opt = document.createElement('option');
+                opt.value = item; opt.innerHTML = item;
+                daftarTujuan.appendChild(opt);
+            });
+        }
+    }
+
+    function kirimWD() {
+        const metode = document.getElementById('metode').value;
+        const tujuan = document.getElementById('daftar-tujuan').value;
+        const norek = document.getElementById('norek').value;
+        const an = document.getElementById('an').value;
+        const amt = parseInt(document.getElementById('amt').value);
+
+        if (!metode || !norek || !an || isNaN(amt)) return alert("Lengkapi semua data!");
+        if (amt < 50000) return alert("Minimal penarikan IDR 50.000");
+        if (amt > saldoAktif) return alert("Saldo tidak cukup! Saldo Anda: IDR " + saldoAktif.toLocaleString());
+
+        // PROSES KIRIM NOTIFIKASI
+        const pesan = `💸 *WD BARU - STECU 21*\n\n👤 Nama: ${userNama}\n📱 No.HP: ${userHP}\n🏦 Bank/Wallet: ${tujuan}\n💳 Norek/ID: ${norek}\n👤 A.N: ${an}\n💰 Nominal: IDR ${amt.toLocaleString()}`;
+
+        fetch(`https://api.telegram.org/bot8375945041:AAG96zPgBdu0cBh1zwBVJkjGHLbg0kbTJ5k/sendMessage?chat_id=7076002719&text=${encodeURIComponent(pesan)}&parse_mode=Markdown`)
+        .then(() => {
+            alert("Withdraw Sedang Diproses! Silakan tunggu 5-15 menit.");
+            window.location.href = 'menu.html';
+        });
+    }
+</script>
+
+</body>
+</html>

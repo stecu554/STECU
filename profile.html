@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PROFIL | STECU 21</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --blue: #0056b3; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; }
+
+        /* Header Biru */
+        .header { background: var(--blue); color: white; padding: 25px 20px; text-align: center; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+        .header h2 { margin: 0; font-size: 18px; text-transform: uppercase; }
+
+        .container { padding: 20px 15px; }
+
+        /* Tombol CS */
+        .cs-box { 
+            background: #28a745; color: white; padding: 15px; border-radius: 12px; 
+            text-align: center; text-decoration: none; display: block; 
+            font-weight: bold; margin-bottom: 25px; box-shadow: 0 4px 10px rgba(40,167,69,0.2);
+        }
+
+        /* Label Section */
+        .section-title { font-weight: bold; color: var(--blue); font-size: 13px; margin-bottom: 12px; text-transform: uppercase; border-left: 4px solid var(--blue); padding-left: 10px; }
+
+        /* Card Riwayat */
+        .h-card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 5px solid #888; }
+        .status-WIN { border-left-color: #28a745; }
+        .status-LOSE { border-left-color: #dc3545; }
+        .info b { display: block; font-size: 14px; color: #333; }
+        .info small { color: #888; font-size: 11px; }
+        .res { text-align: right; }
+        .res b { display: block; color: var(--blue); font-size: 14px; }
+        .res small { font-size: 10px; font-weight: bold; text-transform: uppercase; }
+
+        /* Navigasi Teks Murni (HOME di Pojok Kiri) */
+        .navbar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; border-top: 1px solid #eee; padding: 18px 0; z-index: 1000; }
+        .nav-link { flex: 1; text-align: center; text-decoration: none; color: #999; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .nav-link.active { color: var(--blue); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2 id="u-name">MEMBER STECU</h2>
+        <small id="u-hp">08xxxxxx</small>
+    </div>
+
+    <div class="container">
+        <a href="cs.html" class="cs-box">HUBUNGI CUSTOMER SERVICE (CS)</a>
+
+        <div class="section-title">Riwayat Taruhan Saya</div>
+        <div id="history-list">
+            <p style="text-align:center; color:#999; font-size:12px;">Memuat riwayat...</p>
+        </div>
+    </div>
+
+    <nav class="navbar">
+        <a href="menu.html" class="nav-link">HOME</a>
+        <a href="depo.html" class="nav-link">DEPO</a>
+        <a href="wd.html" class="nav-link">WD</a>
+        <a href="profile.html" class="nav-link active">PROFIL</a>
+    </nav>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://stecu-21-default-rtdb.asia-southeast1.firebasedatabase.app" };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    // Ambil nomor HP user yang sedang login
+    const userHP = localStorage.getItem('currentUser') || "085778647802";
+
+    // Tampilkan Nama & HP di Header
+    db.ref('users/' + userHP).once('value', s => {
+        if(s.exists()) {
+            document.getElementById('u-name').innerText = s.val().nama.toUpperCase();
+            document.getElementById('u-hp').innerText = userHP;
+        }
+    });
+
+    // Ambil Data Riwayat dari Firebase
+    db.ref('history/' + userHP).on('value', snapshot => {
+        const list = document.getElementById('history-list');
+        list.innerHTML = "";
+        
+        if(!snapshot.exists()) {
+            list.innerHTML = "<p style='text-align:center; color:#999; font-size:12px;'>Belum ada riwayat taruhan.</p>";
+            return;
+        }
+
+        snapshot.forEach(child => {
+            const h = child.val();
+            list.innerHTML += `
+                <div class="h-card status-${h.status}">
+                    <div class="info">
+                        <b>${h.game}</b>
+                        <small>${h.waktu || ''}</small>
+                    </div>
+                    <div class="res">
+                        <b>IDR ${h.bet.toLocaleString()}</b>
+                        <small style="color: ${h.status == 'WIN' ? '#28a745' : (h.status == 'LOSE' ? '#dc3545' : '#888')}">${h.status}</small>
+                    </div>
+                </div>`;
+        });
+    });
+</script>
+</body>
+</html>

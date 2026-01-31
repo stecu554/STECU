@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DEPOSIT | STECU 21</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <style>
+        :root { --blue: #0056b3; --bg: #f4f7f6; --danger: #dc3545; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; text-align: center; }
+        
+        /* Header Melengkung Senada dengan Index */
+        .header { background: var(--blue); color: white; padding: 35px 20px; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .header-title { font-size: 20px; font-weight: bold; margin: 0; }
+        
+        .container { padding: 15px; margin-top: -20px; } /* Naik sedikit agar menimpa header */
+        .card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+
+        /* Input Area */
+        .input-group { text-align: left; margin-bottom: 20px; }
+        label { font-size: 12px; color: #777; font-weight: bold; text-transform: uppercase; margin-left: 5px; }
+        input { 
+            width: 100%; padding: 15px; margin-top: 8px; border: 2px solid #eee; 
+            border-radius: 12px; box-sizing: border-box; font-size: 20px; 
+            font-weight: bold; color: var(--blue); text-align: center; outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--blue); background: #fdfdfd; }
+        .min-info { color: var(--danger); font-size: 11px; font-weight: bold; margin-top: 8px; display: block; text-align: center; }
+
+        /* Button */
+        .btn-main { 
+            width: 100%; padding: 16px; background-color: var(--blue); color: white; 
+            border: none; border-radius: 12px; font-size: 15px; font-weight: bold; 
+            cursor: pointer; transition: 0.3s; box-shadow: 0 4px 10px rgba(0,86,179,0.3);
+        }
+        .btn-main:active { transform: scale(0.98); }
+
+        /* QR Wrapper (Muncul Setelah Klik) */
+        #qr-wrapper { 
+            display: none; margin-top: 25px; padding-top: 25px; 
+            border-top: 2px dashed #eee; animation: slideUp 0.4s ease-out; 
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        canvas { background: white; padding: 10px; border: 1px solid #f0f0f0; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+
+        .instruction { background: #e3f2fd; padding: 15px; border-radius: 12px; font-size: 13px; text-align: left; margin-top: 20px; color: #444; line-height: 1.6; }
+        .btn-cs { background: #25d366; color: white; text-decoration: none; padding: 14px; display: block; border-radius: 10px; font-weight: bold; margin-top: 15px; }
+
+        /* Navbar Tetap */
+        .navbar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; border-top: 1px solid #eee; padding: 15px 0; }
+        .nav-link { flex: 1; text-align: center; text-decoration: none; color: #bbb; font-size: 11px; font-weight: bold; }
+        .nav-link.active { color: var(--blue); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <p class="header-title">ISI SALDO</p>
+    <small style="opacity: 0.8;">Metode Pembayaran QRIS Dinamis</small>
+</div>
+
+<div class="container">
+    <div class="card">
+        <div class="input-group">
+            <label>Masukkan Nominal</label>
+            <input type="number" id="nominalInput" placeholder="Min. 5000">
+            <span class="min-info">⚠️ MINIMAL DEPOSIT RP 5.000</span>
+        </div>
+
+        <button class="btn-main" onclick="generateDynamicQR()">TAMPILKAN QRIS</button>
+
+        <div id="qr-wrapper">
+            <div style="margin-bottom: 15px;">
+                <b style="font-size: 16px;">TOKO KELONTONG PISY</b><br>
+                <small style="color: #888;">NMID: ID1025387724673</small>
+            </div>
+
+            <canvas id="qrCanvas"></canvas>
+            
+            <div style="font-size: 18px; font-weight: bold; color: var(--blue); margin-top: 10px;">
+                IDR <span id="displayNominal">0</span>
+            </div>
+
+            <div class="instruction">
+                <b>PETUNJUK:</b><br>
+                1. Scan QRIS di atas.<br>
+                2. Bayar sesuai nominal yang tertera.<br>
+                3. Kirim bukti transfer ke Admin via tombol di bawah.
+            </div>
+            
+            <a href="cs.html" class="btn-cs">KIRIM BUKTI PEMBAYARAN</a>
+        </div>
+    </div>
+</div>
+
+<nav class="navbar">
+    <a href="index.html" class="nav-link">HOME</a>
+    <a href="depo.html" class="nav-link active">DEPO</a>
+    <a href="wd.html" class="nav-link">WD</a>
+    <a href="profile.html" class="nav-link">PROFIL</a>
+</nav>
+
+<script>
+    // Data QRIS Statis Anda
+    const RAW_QR_DATA = "00020101021126570011ID.DANA.WWW011893600915386475406902098647540690303UMI51440014ID.CO.QRIS.WWW0215ID10253877246730303UMI5204549953033605802ID5919toko kelontong pisy6010Kota Bogor6105101306304";
+
+    function calcCRC16(data) {
+        let crc = 0xFFFF;
+        for (let i = 0; i < data.length; i++) {
+            crc ^= data.charCodeAt(i) << 8;
+            for (let j = 0; j < 8; j++) {
+                if ((crc & 0x8000) !== 0) {
+                    crc = (crc << 1) ^ 0x1021;
+                } else {
+                    crc <<= 1;
+                }
+            }
+        }
+        return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    }
+
+    function generateDynamicQR() {
+        const nominal = document.getElementById('nominalInput').value;
+        const wrapper = document.getElementById('qr-wrapper');
+        
+        if (!nominal || nominal < 5000) {
+            alert("Minimal deposit adalah Rp 5.000");
+            wrapper.style.display = 'none';
+            return;
+        }
+
+        // Proses pembuatan QR Dinamis
+        const tag54 = "54" + nominal.length.toString().padStart(2, '0') + nominal;
+        const splitPoint = RAW_QR_DATA.indexOf("5802ID");
+        const dataPrefix = RAW_QR_DATA.substring(0, splitPoint);
+        const dataSuffix = RAW_QR_DATA.substring(splitPoint);
+        const fullDataNoCRC = dataPrefix + tag54 + dataSuffix;
+        const newCRC = calcCRC16(fullDataNoCRC);
+        const finalPayload = fullDataNoCRC + newCRC;
+
+        // Render QR
+        new QRious({
+            element: document.getElementById('qrCanvas'),
+            value: finalPayload,
+            size: 240,
+            level: 'H'
+        });
+
+        document.getElementById('displayNominal').innerText = parseInt(nominal).toLocaleString('id-ID');
+        wrapper.style.display = 'block';
+        
+        // Scroll otomatis ke QR agar terlihat
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
